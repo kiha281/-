@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>バンク別 ラップタイム計算</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --border: #dde1e7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; margin: 8px 0 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%;
+    padding: 10px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+  .error { color: #dc2626; font-size: 0.8rem; margin-top: 4px; min-height: 1em; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { padding: 10px 8px; text-align: center; border-bottom: 1px solid var(--border); }
+  th { background: #eef2f7; font-weight: 600; font-size: 0.82rem; }
+  td.track { font-weight: 600; text-align: left; }
+  .group-head th { background: #dfe7f3; }
+  .num { font-variant-numeric: tabular-nums; }
+  .note { font-size: 0.78rem; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+  @media (max-width: 520px) {
+    .inputs { grid-template-columns: 1fr; }
+    table { font-size: 0.8rem; }
+    th, td { padding: 8px 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🚴 バンク別 ラップタイム計算</h1>
+
+  <div class="card">
+    <div class="inputs">
+      <div>
+        <label for="t1">1km 目標タイム</label>
+        <input id="t1" type="text" value="1:05.0" placeholder="例: 1:05.5 または 65.5">
+        <div class="error" id="e1"></div>
+      </div>
+      <div>
+        <label for="t3">3km 目標タイム</label>
+        <input id="t3" type="text" value="3:20.0" placeholder="例: 3:20.0 または 200">
+        <div class="error" id="e3"></div>
+      </div>
+    </div>
+    <div class="hint">※ 分:秒（1:05.5）でも秒数（65.5）でも入力できます。</div>
+  </div>
+
+  <div class="card">
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr class="group-head">
+            <th rowspan="2">バンク長</th>
+            <th colspan="3">1km</th>
+            <th colspan="3">3km</th>
+          </tr>
+          <tr>
+            <th>周回数</th>
+            <th>1周(秒)</th>
+            <th>半周(秒)</th>
+            <th>周回数</th>
+            <th>1周(秒)</th>
+            <th>半周(秒)</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="note">
+      ・1周(秒) ＝ 目標タイム × バンク長 ÷ 距離<br>
+      ・半周(秒) ＝ 1周(秒) ÷ 2<br>
+      ・バンク長は 250m / 333.33m(1/3km) / 400m / 500m の4種類です。
+    </div>
+  </div>
+</div>
+
+<script>
+  const TRACKS = [
+    { name: "250m", len: 250 },
+    { name: "333m", len: 1000 / 3 },
+    { name: "400m", len: 400 },
+    { name: "500m", len: 500 }
+  ];
+
+  function parseTime(str) {
+    const s = str.trim();
+    if (!s) return NaN;
+    if (s.includes(":")) {
+      const [m, sec] = s.split(":");
+      const mm = parseFloat(m);
+      const ss = parseFloat(sec);
+      if (isNaN(mm) || isNaN(ss) || ss < 0 || ss >= 60 || mm < 0) return NaN;
+      return mm * 60 + ss;
+    }
+    const v = parseFloat(s);
+    return v > 0 ? v : NaN;
+  }
+
+  function fmt(n) {
+    return isFinite(n) ? n.toFixed(2) : "–";
+  }
+
+  function render() {
+    const t1Raw = document.getElementById("t1").value;
+    const t3Raw = document.getElementById("t3").value;
+    const t1 = parseTime(t1Raw);
+    const t3 = parseTime(t3Raw);
+
+    document.getElementById("e1").textContent = (t1Raw.trim() && isNaN(t1)) ? "正しい形式で入力してください" : "";
+    document.getElementById("e3").textContent = (t3Raw.trim() && isNaN(t3)) ? "正しい形式で入力してください" : "";
+
+    const rows = TRACKS.map(tr => {
+      // 1km
+      const laps1 = 1000 / tr.len;
+      const lap1 = t1 * tr.len / 1000;
+      const half1 = lap1 / 2;
+      // 3km
+      const laps3 = 3000 / tr.len;
+      const lap3 = t3 * tr.len / 3000;
+      const half3 = lap3 / 2;
+
+      return `
+        <tr>
+          <td class="track">${tr.name}</td>
+          <td class="num">${laps1.toFixed(2)}</td>
+          <td class="num">${fmt(lap1)}</td>
+          <td class="num">${fmt(half1)}</td>
+          <td class="num">${laps3.toFixed(2)}</td>
+          <td class="num">${fmt(lap3)}</td>
+          <td class="num">${fmt(half3)}</td>
+        </tr>`;
+    });
+
+    document.getElementById("rows").innerHTML = rows.join("");
+  }
+
+  document.getElementById("t1").addEventListener("input", render);
+  document.getElementById("t3").addEventListener("input", render);
+  render();
+</script>
+</body>
+</html>
