@@ -2,10 +2,51 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>自転車部</title>
+  <title>自転車部タイマー</title>
+  <style>
+    body { font-family: sans-serif; padding: 24px; line-height: 1.6; }
+    button { font-size: 16px; padding: 8px 16px; margin-right: 8px; }
+    .time { font-size: 36px; font-weight: bold; margin: 8px 0; }
+  </style>
 </head>
 <body>
   <h1>自転車部</h1>
-  <p>競技カウントダウン・インターバルタイマー</p>
+
+  <h2>競技カウントダウン</h2>
+  <div id="cd-display" class="time">05:00</div>
+  <button onclick="startCD()">開始</button>
+  <button onclick="resetCD()">リセット</button>
+
+  <h2>インターバルタイマー</h2>
+  <div id="iv-display" class="time">00:30</div>
+  <button onclick="startIV()">開始</button>
+  <button onclick="resetIV()">リセット</button>
+
+  <script>
+    let cdSec = 300, cdTimer = null;
+    function fmt(s) {
+      const m = String(Math.floor(s / 60)).padStart(2, "0");
+      const r = String(s % 60).padStart(2, "0");
+      return `${m}:${r}`;
+    }
+    function startCD() {
+      if (cdTimer) return;
+      cdTimer = setInterval(() => {
+        if (cdSec > 0) { cdSec--; document.getElementById("cd-display").textContent = fmt(cdSec); }
+        else { clearInterval(cdTimer); cdTimer = null; alert("スタート！"); }
+      }, 1000);
+    }
+    function resetCD() { clearInterval(cdTimer); cdTimer = null; cdSec = 300; document.getElementById("cd-display").textContent = fmt(cdSec); }
+
+    let ivSec = 30, ivTimer = null;
+    function startIV() {
+      if (ivTimer) return;
+      ivTimer = setInterval(() => {
+        if (ivSec > 0) { ivSec--; document.getElementById("iv-display").textContent = fmt(ivSec); }
+        else { clearInterval(ivTimer); ivTimer = null; alert("インターバル終了！"); }
+      }, 1000);
+    }
+    function resetIV() { clearInterval(ivTimer); ivTimer = null; ivSec = 30; document.getElementById("iv-display").textContent = fmt(ivSec); }
+  </script>
 </body>
 </html>
